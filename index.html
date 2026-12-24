@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang=en><head><meta charset=utf-8>
+<meta name=viewport content='width=device-width, initial-scale=1'>
+<title>Econ Arena</title>
+<link rel=stylesheet href='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap'>
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--card:#fff;--ink:#14213d;--line:#c5d3e3;--red:#c8354e;--blue:#1b6598;--sun:#ffc43d;--ok:#1d7a4f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1a30;--card:#18264a;--ink:#eaf0fa;--line:#34466f;--red:#ff7a8d;--blue:#79bdec;--ok:#62d39c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg) linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 32px;color:var(--ink);font:18px/1.5 'Source Serif 4',Georgia,serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1,h2,button,select{font-family:'Bricolage Grotesque',system-ui,sans-serif}
+h1{font-size:2.6rem;margin:0;font-weight:800}
+h2{margin:4px 0 12px;line-height:1.2}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header svg{width:120px;flex:none}
+.box{background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:18px;margin:12px 0;box-shadow:5px 5px 0 var(--blue)}
+button,select{font-size:1rem;font-weight:500;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:11px 14px;cursor:pointer}
+button:focus-visible{outline:4px solid var(--sun)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0}
+.two{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;align-items:start}
+.two button{width:100%;margin-bottom:8px;text-align:left;font-size:.9rem;overflow-wrap:anywhere}
+.on{background:var(--sun);color:#14213d}
+.right{border-color:var(--ok);background:var(--ok);color:var(--card)}
+.wrong{border-color:var(--red);background:var(--red);color:var(--card)}
+.done{visibility:hidden}
+img{width:100%;border:1px solid var(--line);margin-top:10px}
+b{color:var(--blue)}
+footer{font-size:.85rem;opacity:.8;margin:24px 0}
+</style></head><body><main>
+<header><div><h1>Econ Arena</h1><div id=stat></div></div>
+<svg viewBox='0 0 100 100' fill=none stroke-width=5><path d='M10 8V92H94' stroke=currentColor /><path d='M18 18Q45 65 90 80' stroke='var(--blue)'/><path d='M18 82Q60 70 88 14' stroke='var(--red)'/><circle id=dot r=7 fill='var(--sun)' stroke=currentColor stroke-width=3 /></svg></header>
+<div class=row><select id=part aria-label=Part></select><button id=weak></button></div>
+<div class=row id=nav></div><div id=view></div>
+<footer>By Afif Ibn Munir. Missed terms stay on this device until you answer them right twice. Keys: 1 to 4 to choose, space to reveal or flip, Enter for next.</footer>
+</main><script src=data.js></script><script>
+const $=i=>document.getElementById(i), view=$('view');
+const PARTS=['All six parts','Microeconomics 1','Microeconomics 2','Macroeconomics 1','Macroeconomics 2','Maths, Stats, Econometrics','Bangladesh, Thought, Environment'];
+let S={w:{},seen:{},best:0};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('econArena')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('econArena',JSON.stringify(S))}catch(e){}stats()};
+let mode='Match', onlyWeak=false, timer=null;
+const esc=s=>s.split('&').join('&amp;').split('<').join('&lt;');
+const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pool=()=>D.filter(x=>(+$('part').value===0||x.p===+$('part').value)&&(!onlyWeak||S.w[x.id]));
+function mark(x,ok){if(ok){S.seen[x.id]=1;if(S.w[x.id]&&--S.w[x.id]<1)delete S.w[x.id]}else S.w[x.id]=2;save()}
+function stats(){const n=Object.keys(S.seen).length,w=Object.keys(S.w).length,f=n/D.length;
+$('stat').textContent=n+' of '+D.length+' answered right. Speed best: '+S.best;
+$('weak').textContent=(onlyWeak?'Drilling weak list (':'Drill weak list (')+w+')';
+$('weak').className=onlyWeak?'on':'';
+$('dot').setAttribute('cx',18+f*48);$('dot').setAttribute('cy',82-f*30)}
+function el(tag,html,cls,fn){const e=document.createElement(tag);e.innerHTML=html;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
+const box=html=>{const e=el('div',html,'box');view.append(e);return e};
+const slide=(x,at)=>at.append(el('button','Show original slide','',function(){this.replaceWith(el('img',''));const i=at.querySelector('img');i.src='s/'+x.id+'.jpg';i.alt='Slide: '+x.t}));
+const detail=x=>'<p>'+esc(x.d)+'</p><p><b>Bangladesh.</b> '+esc(x.bd)+'</p><p><b>Global.</b> '+esc(x.gl)+'</p><p><b>Viva.</b> '+esc(x.q)+'<br>'+esc(x.a)+'</p>';
+let queue=[],k=0;
+function start(m){mode=m;clearInterval(timer);timer=null;queue=mix(pool());k=0;
+[...$('nav').children].forEach(b=>b.className=b.textContent===m?'on':'');
+view.innerHTML='';if(!queue.length){box(onlyWeak?'No weak terms here. Turn the drill off to keep playing.':'No terms here.');return}
+({Match:match,Viva:viva,Flashcards:cards,Speed:speedIntro})[m]()}
+const again=()=>{view.innerHTML='';box('<h2>Round finished</h2>').append(el('button','Play again','next',()=>start(mode)))};
+function match(){view.innerHTML='';const set=queue.slice(k,k+5);if(!set.length)return again();
+const b=box('<p>Tap a term, then its definition.</p><div class=two><div></div><div></div></div>'),[l,r]=b.querySelector('.two').children;
+let pick=null,left=set.length;
+set.forEach(x=>l.append(el('button',esc(x.t),'',function(){[...l.children].forEach(c=>c.classList.remove('on'));this.classList.add('on');pick={x:x,b:this}})));
+mix(set).forEach(y=>r.append(el('button',esc(y.c),'',function(){if(!pick)return;
+if(pick.x.id===y.id){mark(y,!pick.x.missed);delete pick.x.missed;pick.b.className='done';this.className='done';pick=null;if(!--left){k+=5;match()}}
+else{pick.x.missed=1;mark(pick.x,false);this.classList.add('wrong');setTimeout(()=>this.classList.remove('wrong'),500)}})))}
+function viva(){view.innerHTML='';const x=queue[k];if(!x)return again();
+const b=box('<div>'+(k+1)+' of '+queue.length+'. '+esc(x.t)+'</div><h2>'+esc(x.q)+'</h2><p>Say your answer aloud, then check.</p>');
+b.append(el('button','Reveal answer','flip',function(){this.remove();b.append(el('p',esc(x.a)));slide(x,b);const row=el('div','','row');
+row.append(el('button','I got it','',()=>{mark(x,true);k++;viva()}),el('button','I missed it','',()=>{mark(x,false);k++;viva()}));b.append(row)}))}
+function cards(){view.innerHTML='';const x=queue[k];if(!x)return again();let back=false;
+const b=box(''),draw=()=>{b.innerHTML='<div>'+(k+1)+' of '+queue.length+'</div><h2>'+esc(x.t)+'</h2>'+(back?detail(x):'<p>Recall the definition and an example.</p>');
+if(back)slide(x,b);const row=el('div','','row');
+row.append(el('button',back?'Hide':'Flip card','flip',()=>{back=!back;draw()}),el('button','Practise again later','',()=>{mark(x,false);k++;cards()}),el('button','Next card','next',()=>{k++;cards()}));b.append(row)};draw()}
+function speedIntro(){box('<h2>60-second speed round</h2><p>Pick the term that fits each definition.</p>').append(el('button','Start the clock','next',speed))}
+function speed(){let t=60,score=0;view.innerHTML='';const head=box(''),b=box('');
+const top=()=>head.textContent=t+' seconds left. Score '+score;top();
+const ask=()=>{if(k>=queue.length){queue=mix(queue);k=0}const x=queue[k++];b.innerHTML='<p>'+esc(x.c)+'</p>';let locked=false;
+const others=mix(D.filter(y=>y.id!==x.id&&y.p===x.p)).slice(0,3);
+mix(others.concat(x)).forEach(y=>b.append(el('button',esc(y.t),'opt',function(){if(locked||!timer)return;locked=true;const ok=y.id===x.id;mark(x,ok);this.classList.add(ok?'right':'wrong');if(ok)score++;else[...b.querySelectorAll('.opt')].find(o=>o.textContent===x.t).classList.add('right');top();setTimeout(()=>{if(timer)ask()},ok?300:1300)})))};
+timer=setInterval(()=>{t--;top();if(t<=0){clearInterval(timer);timer=null;S.best=Math.max(S.best,score);save();b.innerHTML='<h2>Time. You scored '+score+'.</h2>';b.append(el('button','Play again','next',speed))}},1000);ask()}
+PARTS.forEach((p,i)=>$('part').append(new Option(p,i)));
+['Match','Viva','Flashcards','Speed'].forEach(m=>$('nav').append(el('button',m,'',()=>start(m))));
+$('part').onchange=()=>start(mode);$('weak').onclick=()=>{onlyWeak=!onlyWeak;stats();start(mode)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||(e.target.tagName==='BUTTON' && (e.key===' '||e.key==='Enter')))return;let t;
+if(e.key>='1'&&e.key<='4')t=view.querySelectorAll('.opt')[e.key-1];if(e.key===' ')t=view.querySelector('.flip');if(e.key==='Enter')t=view.querySelector('.next');if(t){e.preventDefault();t.click()}});
+stats();start('Match');
+</script></body></html>
